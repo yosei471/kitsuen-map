@@ -1,0 +1,17 @@
+# Frontend
+smoking-spot-app/smoking-spot-app/node_modules/
+smoking-spot-app/smoking-spot-app/dist/
+smoking-spot-app/smoking-spot-app/.env
+smoking-spot-app/smoking-spot-app/.env.local
+
+# Backend
+smoking-spot-backend/smoking-spot-backend/target/
+smoking-spot-backend/smoking-spot-backend/uploads/*
+!smoking-spot-backend/smoking-spot-backend/uploads/.gitkeep
+
+# IDE / OS
+.idea/
+.vscode/
+*.iml
+.DS_Store
+Thumbs.db
