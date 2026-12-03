@@ -1,89 +1,68 @@
-# きつえんMAP 無料デプロイ手順
+# きつえんMAP デプロイ手順
 
-Cloudflare Pages（フロント）+ Render（API）+ Neon（DB）で **月0円** 公開する手順です。
+フロントはCloudflare Pages、Node.js APIはRender、DBはNeon PostgreSQL、写真はCloudflare R2を使用します。
 
-## 構成
-
-```
-https://xxxx.pages.dev  →  Cloudflare Pages（フロント）
-         ↓ API
-https://xxxx.onrender.com  →  Render（Spring Boot）
-         ↓
-Neon PostgreSQL（DB）
+```text
+Browser → Cloudflare Pages (React + TypeScript)
+        → Render (Node.js 24 + Fastify)
+             ├─ Neon PostgreSQL (Prisma)
+             └─ Cloudflare R2 (photos)
 ```
 
 ## 事前準備
 
-- [GitHub](https://github.com/) アカウント
-- [Neon](https://neon.tech/) アカウント（無料・クレカ不要）
-- [Render](https://render.com/) アカウント（無料枠・クレカ登録あり）
-- [Cloudflare](https://dash.cloudflare.com/) アカウント（無料）
+- GitHubリポジトリ
+- Cloudflareアカウント（PagesとR2）
+- Neonアカウント（PostgreSQL）
+- Renderアカウント
+- ローカル開発: Node.js 22以上、Docker Desktop
 
----
+## 1. Neon PostgreSQL
 
-## Step 1: GitHub にコードを push
+Neon Consoleでプロジェクトを作成し、PostgreSQL接続URLを控えます。Renderの `DATABASE_URL` に設定します。Neonが表示するSSL必須の接続URLを使用してください。
 
-```powershell
-cd "C:\WorkSpace\smoking spot app"
-git init
-git add .
-git commit -m "Initial commit"
-git branch -M main
-git remote add origin https://github.com/あなたのユーザー名/kitsuen-map.git
-git push -u origin main
-```
+## 2. Cloudflare R2
 
-> リポジトリは GitHub 上で先に作成しておいてください（Public 推奨・無料）。
+1. Cloudflare DashboardのR2で写真用bucketを作成します。
+2. R2 API tokenを発行します。
+3. Account ID、Access Key ID、Secret Access Key、bucket名を控えます。
+4. 写真を公開配信する場合はR2 bucketにカスタムドメインを設定し、そのURLを控えます。
 
----
+## 3. Render Node.js API
 
-## Step 2: Neon で PostgreSQL を作成
+RenderでGitHubリポジトリからWeb Serviceを作成します。
 
-1. [Neon Console](https://console.neon.tech/) にログイン
-2. **New Project** を作成（リージョンは `Singapore` または `Tokyo` が近い）
-3. ダッシュボードの **Connection details** を開く
-4. 次の4つをメモする:
-   - Host（例: `ep-xxxx.ap-southeast-1.aws.neon.tech`）
-   - Database（例: `neondb`）
-   - User
-   - Password
+| 項目 | 値 |
+|---|---|
+| Runtime | Node |
+| Root Directory | `smoking-spot-backend-node` |
+| Node version | 24 |
+| Build Command | `npm ci --include=dev && npm run db:generate && npm run build` |
+| Start Command | `npm run db:deploy && npm start` |
+| Health Check Path | `/api/health` |
 
-**JDBC URL の形式（Render に設定する値）:**
-
-```
-jdbc:postgresql://ep-xxxx.ap-southeast-1.aws.neon.tech/neondb?sslmode=require
-```
-
----
-
-## Step 3: Render で API をデプロイ
-
-1. [Render Dashboard](https://dashboard.render.com/) → **New +** → **Blueprint**
-2. GitHub リポジトリを連携して選択
-3. Render が `smoking-spot-backend/smoking-spot-backend/render.yaml` を検出する
-4. **Root Directory** を `smoking-spot-backend/smoking-spot-backend` に設定（自動の場合もあり）
-5. 環境変数を入力:
+環境変数を設定します。
 
 | キー | 値 |
 |---|---|
-| `SPRING_DATASOURCE_URL` | Neon の JDBC URL（上記） |
-| `SPRING_DATASOURCE_USERNAME` | Neon のユーザー名 |
-| `SPRING_DATASOURCE_PASSWORD` | Neon のパスワード |
-| `APP_CORS_ALLOWED_ORIGINS` | いったん `http://localhost:5173`（後で Cloudflare URL に更新） |
+| `NODE_ENV` | `production` |
+| `DATABASE_URL` | NeonのPostgreSQL接続URL |
+| `CORS_ORIGINS` | Cloudflare PagesのOrigin（デプロイ前は仮に `http://localhost:5173`） |
+| `R2_ACCOUNT_ID` | Cloudflare Account ID |
+| `R2_ACCESS_KEY_ID` | R2 API tokenのAccess Key ID |
+| `R2_SECRET_ACCESS_KEY` | R2 API tokenのSecret Access Key |
+| `R2_BUCKET_NAME` | 作成したR2 bucket名 |
+| `R2_PUBLIC_BASE_URL` | 写真の公開ベースURL |
 
-6. **Apply** でデプロイ開始（初回ビルドは5〜10分かかります）
-7. 完了後、URL をメモ（例: `https://kitsuen-map-api.onrender.com`）
-8. 動作確認: ブラウザで `https://kitsuen-map-api.onrender.com/api/health` → `{"status":"ok"}`
+`PORT` はRenderが設定するため、通常は手動設定不要です。デプロイ後、`https://<APIのURL>/api/health` が `{"status":"ok"}` を返すことを確認します。
 
-> **無料プランの注意:** 15分アクセスがないとスリープします。最初のアクセスは30秒ほどかかることがあります。
+### 既存Neon DBを引き継ぐ場合
 
----
+このNode版の初回マイグレーションは空DB向けです。Java版が作成したテーブルがあるDBにそのまま適用しないでください。バックアップ後、実テーブルとPrismaスキーマの一致を確認し、既存DBをPrisma Migrateのベースラインとして登録してからデプロイします。既存データのある本番DBで `prisma migrate dev` や初回SQLを直接実行しないでください。
 
-## Step 4: Cloudflare Pages でフロントをデプロイ
+## 4. Cloudflare Pages
 
-1. [Cloudflare Dashboard](https://dash.cloudflare.com/) → **Workers & Pages** → **Create**
-2. **Pages** → **Connect to Git** → GitHub リポジトリを選択
-3. ビルド設定:
+GitHubリポジトリを接続し、次のように設定します。
 
 | 項目 | 値 |
 |---|---|
@@ -91,85 +70,56 @@ jdbc:postgresql://ep-xxxx.ap-southeast-1.aws.neon.tech/neondb?sslmode=require
 | Root directory | `smoking-spot-app/smoking-spot-app` |
 | Build command | `npm run build` |
 | Build output directory | `dist` |
+| Environment variable | `VITE_API_BASE=https://<APIのURL>` |
 
-4. **Environment variables** を追加:
+Pagesのデプロイ後、公開されたOrigin（例: `https://kitsuen-map.pages.dev`）を控えます。
 
-| キー | 値 |
-|---|---|
-| `VITE_API_BASE` | `https://kitsuen-map-api.onrender.com`（Step 3 の Render URL） |
+## 5. CORS設定
 
-5. **Save and Deploy**
-6. 完了後 URL をメモ（例: `https://kitsuen-map.pages.dev`）
+Renderの `CORS_ORIGINS` を実際のPages Originに更新します。複数Originを許可する場合はカンマ区切りにします。
 
----
-
-## Step 5: CORS を本番 URL に更新
-
-1. Render ダッシュボード → サービス → **Environment**
-2. `APP_CORS_ALLOWED_ORIGINS` を更新:
-
-```
+```text
 https://kitsuen-map.pages.dev,http://localhost:5173
 ```
 
-（実際の Cloudflare Pages の URL に置き換える）
+## ローカル開発
 
-3. **Save Changes** → 自動で再デプロイ
-
----
-
-## Step 6: 動作確認
-
-1. Cloudflare Pages の URL を開く
-2. 位置情報を許可
-3. 地図にスポットが表示される
-4. 投稿・口コミ・いいねが動く
-
----
-
-## ローカル開発（変更後も同じ）
+PowerShellでAPIを起動します。
 
 ```powershell
-# バックエンド（H2・従来どおり）
-cd smoking-spot-backend\smoking-spot-backend
-mvn spring-boot:run
-
-# フロント
-cd smoking-spot-app\smoking-spot-app
+cd smoking-spot-backend-node
+Copy-Item .env.example .env
+npm install
+docker compose up -d db
+npm run db:generate
+npm run db:deploy
+npm run db:seed
 npm run dev
 ```
 
----
+API: `http://localhost:8080`
+ヘルスチェック: `http://localhost:8080/api/health`
 
-## 既知の制限（無料プラン）
-
-| 項目 | 内容 |
-|---|---|
-| API スリープ | 15分無操作で停止 → 次回アクセスが遅い |
-| 写真 | Render のディスクは一時的。再デプロイで消えることがある |
-| Neon 容量 | 無料枠 0.5GB（個人利用なら十分） |
-
-写真を本番でも確実に残したい場合は、将来 Cloudflare R2（無料枠あり）への移行を検討してください。
-
----
-
-## うまくいかないとき
-
-| 症状 | 確認すること |
-|---|---|
-| 地図は出るがスポットが取れない | `VITE_API_BASE` が正しいか、Render が起動しているか |
-| CORS エラー | `APP_CORS_ALLOWED_ORIGINS` に Cloudflare の URL が入っているか |
-| API が 500 | Render の Logs で DB 接続エラーを確認（JDBC URL・パスワード） |
-| 詳細ページが 404 | `public/_redirects` がビルドに含まれているか |
-
----
-
-## 更新のしかた
-
-コードを変更して GitHub に push すると、Cloudflare Pages と Render が自動で再デプロイされます（連携設定済みの場合）。
+別のターミナルでフロントを起動します。
 
 ```powershell
-git add .
-git commit -m "update"
-git push
+cd smoking-spot-app\smoking-spot-app
+npm install
+npm run dev
 ```
+
+フロントの `VITE_API_BASE` の既定値は `http://localhost:8080` です。Node APIの詳しいコマンドは[smoking-spot-backend-node/README.md](./smoking-spot-backend-node/README.md)を参照してください。
+
+## 動作確認
+
+1. `/api/health` が `{"status":"ok"}` を返す。
+2. フロントで富田林周辺の初期スポットが表示される。
+3. スポット投稿、口コミ、いいね、編集、削除を試す。
+4. 写真を追加し、アップロード後も表示されることを確認する。
+
+## 注意事項
+
+- Render、Neon、Cloudflareのプラン、無料枠、停止条件は変更されるため、利用時に各サービスで確認してください。
+- 本番の写真はR2を利用し、Renderのローカルディスクには保存しません。
+- 現在のAPIは投稿者名固定で認証がありません。公開運用で編集・削除を許可する前に、認証と所有者確認を設計してください。
+- `DATABASE_URL`、R2キーなどの秘密情報をソースコードやGitに登録しないでください。

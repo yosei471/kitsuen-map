@@ -1,4 +1,6 @@
-# きつえんMAP バックエンドAPI
+# きつえんMAP 旧Spring Bootバックエンド
+
+> Node.js版への移行中に比較・ロールバック用として保持している旧実装です。新規開発とローカル実行には、リポジトリ直下の `smoking-spot-backend-node` を使用してください。
 
 Spring Boot 3 / Java 17 で作った「きつえんMAP」のREST APIです。
 フロントエンド(`smoking-spot-app`)の `src/api/spotApi.ts` にある各関数と1対1で対応しています。

@@ -8,6 +8,11 @@ smoking-spot-app/smoking-spot-app/.env.local
 smoking-spot-backend/smoking-spot-backend/target/
 smoking-spot-backend/smoking-spot-backend/uploads/*
 !smoking-spot-backend/smoking-spot-backend/uploads/.gitkeep
+smoking-spot-backend-node/node_modules/
+smoking-spot-backend-node/dist/
+smoking-spot-backend-node/.env
+smoking-spot-backend-node/uploads/
+smoking-spot-backend-node/src/generated/prisma/
 
 # IDE / OS
 .idea/

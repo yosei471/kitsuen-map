@@ -1,7 +1,7 @@
 import type { NewReviewInput, NewSpotInput, Review, SmokingSpot, SpotType, SpotUpdateInput } from "../types";
 
 // ------------------------------------------------------------------
-// Spring Boot REST API クライアント
+// REST API クライアント
 //
 //   getNearbySpots   -> GET  /api/spots?lat=&lng=&radius=
 //   getSpotDetail    -> GET  /api/spots/{id}
@@ -14,7 +14,7 @@ import type { NewReviewInput, NewSpotInput, Review, SmokingSpot, SpotType, SpotU
 //   uploadPhoto      -> POST /api/uploads/photo
 // ------------------------------------------------------------------
 
-const API_BASE = import.meta.env.VITE_API_BASE ?? "http://localhost:8080";
+const API_BASE = import.meta.env.VITE_API_BASE ?? `http://${window.location.hostname}:8080`;
 
 interface ApiSpot {
   id: string;

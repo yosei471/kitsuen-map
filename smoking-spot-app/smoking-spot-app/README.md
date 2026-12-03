@@ -26,10 +26,11 @@ npm run dev
 
 ## バックエンド接続について
 
-現時点では `src/api/spotApi.ts` の中に簡易的なモックデータ(`src/api/mockData.ts`)を持たせて、
-画面単体で動作確認できるようにしています。
+`src/api/spotApi.ts` はNode.js / TypeScript APIへ `fetch` で接続します。APIのURLは `VITE_API_BASE` で設定し、未設定時は `http://localhost:8080` を使用します。
 
-Spring Boot側のAPIが用意でき次第、`spotApi.ts` の各関数の中身を以下のエンドポイントへの `fetch` 呼び出しに差し替えるだけで接続できるように設計しています。
+ローカルでAPIと画面を起動する手順は、リポジトリ直下の `DEPLOY.md` と `smoking-spot-backend-node/README.md` を参照してください。
+
+同じWi-Fiにつないだスマートフォンから試す場合は `http://<PCのIPアドレス>:5173` を開きます。開発サーバーはLANからアクセスできる設定です。位置情報の投稿機能はブラウザーがHTTPSを要求する場合があります。
 
 | 関数 | エンドポイント |
 |---|---|
@@ -39,10 +40,11 @@ Spring Boot側のAPIが用意でき次第、`spotApi.ts` の各関数の中身�
 | `createSpot` | `POST /api/spots` |
 | `createReview` | `POST /api/spots/{id}/reviews` |
 | `likeSpot` | `POST /api/spots/{id}/like` |
+| `updateSpot` | `PUT /api/spots/{id}` |
+| `deleteSpot` | `DELETE /api/spots/{id}` |
+| `uploadPhoto` | `POST /api/uploads/photo` |
 
 ## 未実装・次のステップ
 
-- 写真アップロード(現状は`photoUrl`のフィールドのみ用意)
-- 投稿者本人による編集・削除(CRUD残り)
 - 不適切投稿の通報機能
-- Spring Boot側の実装(Entity / Controller / Service)
+- 投稿者の識別と認証
