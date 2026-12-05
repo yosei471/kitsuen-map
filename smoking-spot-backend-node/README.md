@@ -55,3 +55,8 @@ docker compose down
 このリポジトリの初回マイグレーションは空のDB向けです。既にJava版で作成・利用中のDBにそのまま `prisma migrate deploy` すると、テーブルが存在する場合に失敗します。
 
 本番導入前にDBバックアップを取得し、実際のテーブル定義と `prisma/schema.prisma` の対応を検証してください。既存スキーマと一致することを確認してから、既存DBをPrisma Migrateのベースラインとして登録します。既存データに対して初回マイグレーションを直接適用しないでください。
+
+##Prisma Studio起動方法
+
+cd C:\WorkSpace\kitsuen-map\smoking-spot-backend-node
+npm run db:studio
