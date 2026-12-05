@@ -19,3 +19,4 @@ try {
   await app.close();
   process.exitCode = 1;
 }
+
